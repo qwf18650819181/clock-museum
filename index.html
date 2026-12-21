@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f3e9">
+<title>时钟博物馆</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f7f3e9;
+    --ink: #292230;
+    --muted: #685e64;
+    --line: #dcd3c7;
+    --plum: #2e2335;
+    --peach: #ffbb9d;
+    --serif: "Instrument Serif", Georgia, "Songti SC", SimSun, serif;
+    --sans: "DM Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans); }
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  button:disabled { color: var(--ink); opacity: 1; cursor: default; }
+  button:focus-visible { outline: 3px solid #9c543c; outline-offset: 4px; }
+  .stage button:focus-visible { outline-color: var(--peach); }
+  main, .masthead { width: min(1160px, calc(100% - 64px)); margin-inline: auto; }
+  .masthead { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    min-height: 70px; border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 11px; font: bold 21px var(--serif); }
+  .brand-mark { position: relative; width: 24px; height: 24px; border: 1px solid currentColor; border-radius: 50%; }
+  .brand-mark::after { content: ""; position: absolute; left: 10px; top: 5px; width: 6px; height: 7px;
+    border-left: 1px solid; border-bottom: 1px solid; }
+  .local { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .local time { margin-left: 6px; color: var(--ink); font: 16px/1.3 "IBM Plex Mono", monospace; }
+  h1, h2, p { margin: 0; text-wrap: pretty; }
+  .stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: stretch; min-height: 391px; margin-bottom: 28px; border-radius: 20px; background: var(--plum); color: var(--paper); }
+  .stage-copy { padding: clamp(24px, 4.8vw, 59px); align-self: center; }
+  .sound-label { font-size: 13px; color: var(--peach); letter-spacing: .14em; }
+  .stage h2 { margin: 12px 0 12px; font: bold clamp(31px, 4vw, 52px)/1.14 var(--serif); }
+  .description { color: #e0d3dd; max-width: 25em; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .action { border: 1px solid #b6a4b3; border-radius: 100px; min-height: 46px; padding: 8px 16px;
+    background: transparent; color: var(--paper); display: inline-flex; gap: 9px; align-items: center; }
+  .action.primary { background: var(--peach); border-color: var(--peach); color: var(--ink); font-weight: 700; }
+  .action:hover { background: #493c50; }
+  .action.primary:hover, .action[aria-pressed="true"] { background: #ffd0ba; color: var(--ink); }
+  .action:active, .card:active { transform: translateY(1px); }
+  .play-icon { width: 0; height: 0; border-block: 5px solid transparent; border-left: 8px solid currentColor; }
+  .primary[aria-pressed="true"] .play-icon { width: 9px; height: 10px; border: 0; border-inline: 3px solid; }
+  .status { margin-top: 12px; color: #e0d3dd; font-size: 13px; }
+  .display { position: relative; isolation: isolate; display: grid; place-items: center;
+    min-height: 340px; overflow: hidden; border-radius: 0 20px 20px 0; }
+  .display::before { content: ""; position: absolute; inset: 0; z-index: -2;
+    background: radial-gradient(ellipse at 51% 46%, #635064, #3b2c43 64%, var(--plum) 91%); }
+  .display::after { content: ""; position: absolute; z-index: -1; aspect-ratio: 1; width: min(76%, 386px);
+    border-radius: 50%; border: 1px solid #d9b7c42e; box-shadow: 0 0 0 28px #d9b7c412, 0 0 0 58px #d9b7c40c; }
+  .gallery { margin: 18px 0; }
+  .gallery h2 { font: bold 17px var(--serif); margin-bottom: 10px; }
+  .fallback { margin-top: 16px; padding: 12px 15px; background: #efe5d9; border-radius: 10px; color: var(--ink); font-size: 14px; }
+  .collection { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .card { min-width: 0; border: 1px solid var(--line); border-radius: 13px; padding: 0; background: #fffcf6; text-align: left; }
+  .card:not(:disabled):hover, .card[aria-pressed="true"] { border-color: #8d5244; }
+  .card[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #8d5244; }
+  .card-display { display: grid; place-items: center; height: 110px; margin: 4px;
+    border-radius: 9px; background: var(--tile); }
+  .card-name { padding: 9px 11px 12px; display: flex; align-items: center; justify-content: space-between; gap: 5px; font-weight: 700; }
+  .card:not(:disabled) .card-name::after { content: "↗"; color: var(--muted); }
+  .card[aria-pressed="true"] .card-name::after { content: "●"; color: #8d5244; font-size: 11px; }
+  .clock { --size: clamp(169px, 27vw, 260px); --face: #f9e9cf; --hand: #2c2830; --seconds: #b9513b;
+    position: relative; width: var(--size); height: var(--size); font-size: calc(var(--size) / 16);
+    display: grid; place-items: center; }
+  .card .clock { --size: 82px; }
+  .clock { --hour-angle: 305deg; --minute-angle: 49deg; --second-angle: 180deg; }
+  .dial { display: block; position: relative; width: 100%; height: 100%; border-radius: 50%; color: var(--hand);
+    background: radial-gradient(circle at 35% 25%, #fff5df, var(--face)); box-shadow: inset 0 0 .85em #572e2142; }
+  .dial::before { content: ""; position: absolute; inset: 4.5%; border-radius: 50%;
+    background: repeating-conic-gradient(from -.45deg, #29223091 0deg .9deg, transparent .9deg 6deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent 95%, #000 96%);
+    mask: radial-gradient(farthest-side, transparent 95%, #000 96%); }
+  .number { position: absolute; transform: translate(-50%, -50%); font: bold .78em/1 var(--serif); }
+  .hand { position: absolute; left: 50%; bottom: 50%; transform-origin: 50% 100%;
+    transform: translateX(-50%) rotate(var(--angle, 0deg)); border-radius: 100px;
+    background: var(--hand); box-shadow: .07em .10em .14em #3b23244a; }
+  .hour { --angle: var(--hour-angle); width: .39em; height: 25%; }
+  .minute { --angle: var(--minute-angle); width: .23em; height: 34%; }
+  .second { --angle: var(--second-angle); width: .095em; height: 37%; background: var(--seconds); }
+  .dial::after { content: ""; position: absolute; left: 50%; top: 50%; border-radius: 50%;
+    width: .57em; height: .57em; transform: translate(-50%, -50%);
+    background: var(--seconds); box-shadow: inset 0 0 0 .12em #492c2e45; }
+  .wall .dial { border: .66em solid #ad573f;
+    box-shadow: 0 0 0 .12em #713a34, inset 0 0 0 .1em #a7654e, inset 0 .24em .65em #653b345e, 0 .7em 1.5em #1b102775;
+    background: radial-gradient(circle at 40% 35%, #fff8e7, #edd7af); }
+  .pendulum .case { position: absolute; inset: -6% 18%; border-radius: 40% 40% 10% 10% / 22% 22% 7% 7%;
+    background: linear-gradient(90deg,#49281f,#9b5e37 15%,#723d27 55%,#51291f 96%);
+    border: .34em solid #582c22; box-shadow: inset 0 0 0 .1em #bd8655, 0 .6em 1.3em #21142678; }
+  .pendulum .dial { position: absolute; top: 7%; left: 27%; width: 46%; height: 46%; border: .30em solid #c0965a;
+    font-size: .7em; z-index: 1; }
+  .window { position: absolute; inset: 51% 27% 3%; background: #35211e; border: .15em solid #b7774c;
+    border-radius: 35% 35% 9% 9% / 25% 25% 9% 9%; box-shadow: inset 0 .2em .4em #140b10; overflow: hidden; }
+  .rod { position: absolute; inset: 0 auto 14% 50%; width: 7%; margin-left: -3.5%;
+    transform-origin: top; background: #a77c48; }
+  .is-running .rod { animation: swing 2s ease-in-out infinite; }
+  .rod::after { content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 385%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%,#ffe1a0,#a76d32 77%); }
+  @keyframes swing { 0%, 100% { transform: rotate(15deg); } 50% { transform: rotate(-15deg); } }
+  .cuckoo .case { position: absolute; inset: 27% 14% 6%; border-radius: 8% 8% 5% 5%;
+    background: repeating-linear-gradient(0deg,#61392c 0 .08em, transparent .08em .97em), linear-gradient(90deg,#54312a,#92563c 62%,#70402f);
+    box-shadow: 0 .5em 1em #21142678; border: .21em solid #54312a; }
+  .roof { position: absolute; top: 3%; left: 5%; width: 90%; height: 40%; background: linear-gradient(#a46c4d,#593127);
+    clip-path: polygon(0 84%, 50% 0, 100% 84%, 94% 100%, 50% 29%, 6% 100%); }
+  .cuckoo .dial { position: absolute; top: 45%; left: 30%; width: 40%; height: 40%;
+    border: .30em solid #a87445; font-size: .63em; }
+  .nest { position: absolute; top: 22%; left: 43%; width: 14%; height: 20%; background: #2e201e;
+    border: .13em solid #b17a52; perspective: 4em; border-radius: 36% 36% 3% 3%; }
+  .door { position: absolute; inset: 0; background: linear-gradient(90deg, #8d5136,#bd8057);
+    border-radius: inherit; transform-origin: left; transition: transform .24s; }
+  .bird { position: absolute; width: 62%; height: 32%; left: 16%; top: 43%;
+    border-radius: 65% 48% 60% 54%; background: #eaca87; opacity: 0; }
+  .bird::before { content: ""; position: absolute; width: 57%; aspect-ratio: 1; left: 58%; top: -33%;
+    border-radius: 50%; background: radial-gradient(circle at 68% 30%,#2c2830 0 9%, #e7b26d 12%); }
+  .bird::after { content: ""; position: absolute; left: 108%; top: 2%; border-left: .28em solid #f6bc6f;
+    border-block: .12em solid transparent; }
+  .calling .door { transform: rotateY(-106deg); }
+  .calling .bird { opacity: 1; animation: call .64s ease-in-out infinite alternate; }
+  @keyframes call { to { transform: translateX(24%) rotate(-12deg); } }
+  .flip { width: calc(var(--size) * 1.34); }
+  .flip-case { width: 100%; padding: .8em .65em; border-radius: .7em; background: #4b464a;
+    border: .15em solid #796e6e; box-shadow: inset 0 .15em .15em #fff3, 0 .8em 1.4em #21142688;
+    display: grid; grid-template-columns: minmax(0, 1fr) .40em minmax(0, 1fr); gap: .27em; align-items: center; }
+  .flap { position: relative; display: grid; place-items: center; height: 1.38em; perspective: 4em;
+    font: bold 3.5em/.95 "IBM Plex Mono", "Courier New", monospace; color: #fbeadc; }
+  .flap-value, .flap-old { position: absolute; inset: 0; display: grid; place-items: center; border-radius: .10em;
+    background: linear-gradient(#222024 0 49%, #625353 49% 50%, #302930 50%); }
+  .flap-old { visibility: hidden; clip-path: inset(0 0 50%); }
+  .flipping .flap-old { animation: turn .42s ease-in forwards; }
+  @keyframes turn { from { visibility: visible; transform: rotateX(0); } to { visibility: hidden; transform: rotateX(-94deg); } }
+  .colon { color: #ffbb9d; font: 1.3em monospace; text-align: center; }
+  .alarm .dial { position: absolute; width: 78%; height: 78%; left: 11%; top: 17%; border: .51em solid #60847b;
+    box-shadow: inset 0 0 0 .1em #53756d, 0 .55em 1em #21142670; }
+  .bell { position: absolute; top: 9%; width: 31%; height: 17%; z-index: 2; border-radius: 62% 62% 19% 19% / 95% 95% 18% 18%;
+    background: linear-gradient(#b9d2b4,#65877c 65%,#365950); border-bottom: .15em solid #a7b594;
+    transform: rotate(var(--tilt)); }
+  .bell.left { left: 9%; --tilt: -34deg; }
+  .bell.right { right: 9%; --tilt: 34deg; }
+  .striker { position: absolute; top: 11%; left: 49%; width: 3%; height: 14%; z-index: 1;
+    background: #a8bfaa; transform-origin: bottom; }
+  .striker::before { content: ""; position: absolute; width: 270%; aspect-ratio: 1; left: -85%; top: -12%;
+    border-radius: 50%; background: #b4c6af; }
+  .ringing .striker { animation: rattle .15s linear infinite alternate; }
+  @keyframes rattle { from { transform: rotate(-38deg); } to { transform: rotate(38deg); } }
+  .foot { position: absolute; top: 84%; height: 15%; width: 5%; border-radius: 100px; background: #94a995; }
+  .foot.left { left: 23%; transform: rotate(32deg); }
+  .foot.right { right: 23%; transform: rotate(-32deg); }
+  @media (max-width: 820px) {
+    main, .masthead { width: calc(100% - 40px); }
+  }
+  @media (max-width: 680px) {
+    main, .masthead { width: auto; margin-left: max(12px, env(safe-area-inset-left));
+      margin-right: max(12px, env(safe-area-inset-right)); }
+    main { padding-bottom: env(safe-area-inset-bottom); }
+    .masthead { min-height: 54px; padding-top: env(safe-area-inset-top); }
+    .brand { gap: 7px; font-size: 17px; }
+    .local time { margin-left: 2px; font-size: 14px; }
+    .gallery { margin: 12px 0; }
+    .stage { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .stage-copy { padding: 12px 16px 16px; }
+    .display { grid-row: 1; min-height: 192px; border-radius: 20px 20px 0 0; }
+    .display .clock { --size: 148px; }
+    .display::after { width: min(52%, 200px); }
+    .stage h2 { margin: 8px 0; }
+    .description { font-size: 14px; }
+    .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+    .action { justify-content: center; padding-inline: 5px; font-size: 14px; }
+    .collection { gap: 5px; }
+    .card-display { height: 46px; margin: 3px; }
+    .card .clock { --size: 32px; }
+    .is-running .card .number { display: none; }
+    .card-name { display: block; padding: 6px 0 7px; text-align: center; font-size: clamp(10px, 3vw, 14px); }
+    .card .card-name::after, .card[aria-pressed="true"] .card-name::after { display: none; }
+    .card[aria-pressed="true"] .card-name { color: #753b33; }
+    .card[aria-pressed="true"] .card-display { box-shadow: inset 0 0 0 1px #8d5244; }
+    .fallback-gallery .collection { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .fallback-gallery .card-display { height: 96px; }
+    .fallback-gallery .card .clock { --size: 67px; }
+    .fallback-gallery .card-name { font-size: 14px; }
+  }
+  @media (max-width: 360px) {
+    .display { min-height: 160px; }
+    .display .clock { --size: 122px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="masthead">
+  <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>时钟博物馆</h1>
+  <div class="local" id="local" hidden>本地时间 <time id="local-time"></time></div>
+</header>
+<main>
+  <p class="fallback" id="fallback">当前是静态展览。要看实时走时和试听音效，请在 Safari 或 Chrome 中打开网页链接。</p>
+  <section class="gallery fallback-gallery" id="gallery" aria-labelledby="gallery-heading">
+    <h2 id="gallery-heading">时钟展柜</h2>
+    <div class="collection" id="collection">
+      <button class="card" type="button" data-clock="wall" style="--tile:#f1d8c8" disabled>
+        <span class="card-display" aria-hidden="true"><span class="clock wall">
+          <span class="dial"><i class="hand hour"></i><i class="hand minute"></i><i class="hand second"></i></span>
+        </span></span>
+        <span class="card-name">机械挂钟</span>
+      </button>
+      <button class="card" type="button" data-clock="pendulum" style="--tile:#e9d8bc" disabled>
+        <span class="card-display" aria-hidden="true"><span class="clock pendulum">
+          <span class="case"></span><span class="window"><i class="rod"></i></span>
+          <span class="dial"><i class="hand hour"></i><i class="hand minute"></i><i class="hand second"></i></span>
+        </span></span>
+        <span class="card-name">老式摆钟</span>
+      </button>
+      <button class="card" type="button" data-clock="cuckoo" style="--tile:#e8d8cf" disabled>
+        <span class="card-display" aria-hidden="true"><span class="clock cuckoo">
+          <span class="case"></span><span class="roof"></span><span class="nest"><i class="bird"></i><i class="door"></i></span>
+          <span class="dial"><i class="hand hour"></i><i class="hand minute"></i><i class="hand second"></i></span>
+        </span></span>
+        <span class="card-name">布谷鸟钟</span>
+      </button>
+      <button class="card" type="button" data-clock="flip" style="--tile:#e2d9dd" disabled>
+        <span class="card-display" aria-hidden="true"><span class="clock flip"><span class="flip-case">
+          <span class="flap"><b class="flap-value">10</b><b class="flap-old"></b></span>
+          <span class="colon">:</span>
+          <span class="flap"><b class="flap-value">08</b><b class="flap-old"></b></span>
+        </span></span></span>
+        <span class="card-name">翻页钟</span>
+      </button>
+      <button class="card" type="button" data-clock="alarm" style="--tile:#dce7db" disabled>
+        <span class="card-display" aria-hidden="true"><span class="clock alarm">
+          <i class="foot left"></i><i class="foot right"></i><i class="bell left"></i><i class="bell right"></i><i class="striker"></i>
+          <span class="dial"><i class="hand hour"></i><i class="hand minute"></i><i class="hand second"></i></span>
+        </span></span>
+        <span class="card-name">双铃闹钟</span>
+      </button>
+    </div>
+  </section>
+  <section class="stage" id="stage" aria-labelledby="clock-name" hidden>
+    <div class="stage-copy">
+      <p class="sound-label" id="sound-label"></p>
+      <h2 id="clock-name">机械挂钟</h2>
+      <p class="description" id="description"></p>
+      <div class="actions">
+        <button class="action primary" type="button" id="preview" aria-pressed="false"><span class="play-icon" aria-hidden="true"></span><span id="preview-label">试听</span></button>
+        <button class="action" type="button" id="live" aria-pressed="false">走时音效 <span id="live-state" aria-hidden="true">关</span></button>
+      </div>
+      <p id="status" class="status" role="status" hidden></p>
+    </div>
+    <div class="display" id="display" aria-hidden="true"></div>
+  </section>
+</main>
+<script>
+  const exhibits = {
+    wall: { sound: '滴答声',
+      description: '红色秒针每秒跳一格，伴着一轻一重的滴答声。' },
+    pendulum: { sound: '摆动声与钟鸣',
+      description: '铜色摆锤来回摆动，整点按小时数敲钟。试听会直接播放钟鸣。' },
+    cuckoo: { sound: '布谷报时',
+      description: '到了整点，小门打开，布谷鸟探出头报时。也可以点试听，现在就唤它出来。' },
+    flip: { sound: '翻页声',
+      description: '每过一分钟，数字卡片翻下一页。试听时会演示一次翻页。' },
+    alarm: { sound: '金属铃声',
+      description: '铃锤在两只金属铃之间快速摆动。开启走时音效后，闹钟会在整点振铃。' }
+  };
+
+  const select = (id) => document.getElementById(id);
+  const localTime = select('local-time');
+  const display = select('display');
+  const collection = select('collection');
+  const previewButton = select('preview');
+  const liveButton = select('live');
+  const status = select('status');
+  const pad = (value) => String(value).padStart(2, '0');
+
+  const numbers = Array.from({ length: 12 }, (_, index) => {
+    const angle = (index + 1) * Math.PI / 6;
+    const left = 50 + 36.5 * Math.sin(angle);
+    const top = 50 - 36.5 * Math.cos(angle);
+    return '<span class="number" style="left:' + left.toFixed(2) + '%;top:' + top.toFixed(2) + '%">' + (index + 1) + '</span>';
+  }).join('');
+  function bindClock(element) {
+    return {
+      element,
+      dial: element.querySelector('.dial'),
+      flaps: Array.from(element.querySelectorAll('.flap'), (flap) => ({
+        element: flap,
+        value: flap.querySelector('.flap-value'),
+        old: flap.querySelector('.flap-old')
+      }))
+    };
+  }
+
+  function animateFlap(flap, oldValue) {
+    flap.old.textContent = oldValue;
+    flap.element.classList.remove('flipping');
+    void flap.old.offsetWidth; // Restart the CSS animation on successive flips.
+    flap.element.classList.add('flipping');
+  }
+
+  function updateClock(clock, date, animate) {
+    if (clock.dial) {
+      clock.dial.style.setProperty('--hour-angle', (date.getHours() * 30 + date.getMinutes() / 2) + 'deg');
+      clock.dial.style.setProperty('--minute-angle', (date.getMinutes() * 6 + date.getSeconds() / 10) + 'deg');
+      clock.dial.style.setProperty('--second-angle', date.getSeconds() * 6 + 'deg');
+      return;
+    }
+    [date.getHours(), date.getMinutes()].forEach((number, index) => {
+      const flap = clock.flaps[index];
+      const value = pad(number);
+      const oldValue = flap.value.textContent;
+      if (oldValue === value) return;
+      flap.value.textContent = value;
+      if (oldValue && animate) animateFlap(flap, oldValue);
+    });
+  }
+
+  let selected;
+  let featured;
+  let liveSound = false;
+  let activeEffect;
+  let actionVersion = 0;
+  let context;
+  let noiseBuffer;
+  let lastSecond;
+
+  const previews = Array.from(collection.querySelectorAll('.card'), (button) => {
+    const id = button.dataset.clock;
+    const name = button.querySelector('.card-name').textContent;
+    const clock = bindClock(button.querySelector('.clock'));
+    if (clock.dial) clock.dial.insertAdjacentHTML('afterbegin', numbers);
+    const item = { id, name, clock, button };
+    button.addEventListener('click', () => {
+      if (selected !== item) chooseExhibit(item);
+    });
+    return item;
+  });
+
+  function chooseExhibit(item) {
+    actionVersion++;
+    stopEffect();
+    selected = item;
+    const exhibit = exhibits[item.id];
+    featured = bindClock(item.clock.element.cloneNode(true));
+    for (const flap of featured.flaps) flap.element.classList.remove('flipping');
+    display.textContent = '';
+    display.appendChild(featured.element);
+    select('clock-name').textContent = item.name;
+    select('sound-label').textContent = exhibit.sound;
+    select('description').textContent = exhibit.description;
+    status.hidden = true;
+    for (const preview of previews) {
+      preview.button.setAttribute('aria-pressed', String(preview === item));
+    }
+    updateClock(featured, new Date(), false);
+  }
+
+  async function enableAudio() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error('Web Audio unavailable');
+    context ||= new AudioContextClass();
+    if (context.state !== 'running') await context.resume();
+    if (!noiseBuffer) {
+      noiseBuffer = context.createBuffer(1, Math.ceil(context.sampleRate * .08), context.sampleRate);
+      const samples = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+  }
+
+  function reportAudioError() {
+    status.textContent = '浏览器暂时无法播放声音，请再点一次试听。';
+    status.hidden = false;
+  }
+
+  function tone(output, time, duration, level, type, startPitch, endPitch = startPitch, attack = .006) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(startPitch, time);
+    oscillator.frequency.exponentialRampToValueAtTime(endPitch, time + duration);
+    gain.gain.setValueAtTime(.0001, time);
+    gain.gain.exponentialRampToValueAtTime(level, time + attack);
+    gain.gain.exponentialRampToValueAtTime(.0001, time + duration);
+    oscillator.connect(gain).connect(output);
+    oscillator.start(time);
+    oscillator.stop(time + duration);
+  }
+
+  function clickSound(output, time, pitch, duration, level) {
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = noiseBuffer;
+    filter.type = 'bandpass';
+    filter.frequency.value = pitch;
+    filter.Q.value = .85;
+    gain.gain.setValueAtTime(level, time);
+    gain.gain.exponentialRampToValueAtTime(.0001, time + duration);
+    source.connect(filter).connect(gain).connect(output);
+    source.start(time);
+    source.stop(time + duration);
+  }
+
+  function tickSound(output, time, heavy, alternate) {
+    const pitch = heavy ? 360 : 1570;
+    const frequency = alternate ? pitch * .72 : pitch;
+    clickSound(output, time, frequency, heavy ? .073 : .039, heavy ? .27 : .22);
+    tone(output, time, .047, .07, 'sine', frequency * .54);
+  }
+
+  function bellSound(output, time, pitch, duration, level) {
+    for (const [ratio, weight] of [[1, 1], [2.01, .44], [2.76, .26], [4.12, .15]]) {
+      tone(output, time, duration / Math.sqrt(ratio), level * weight, 'sine', pitch * ratio);
+    }
+  }
+
+  function cuckooCall(output, time) {
+    tone(output, time, .19, .17, 'sine', 910, 815, .036);
+    tone(output, time + .23, .24, .15, 'sine', 700, 580, .042);
+    tone(output, time, .16, .028, 'sine', 1810, 1640, .028);
+    tone(output, time + .23, .19, .026, 'sine', 1390, 1180, .033);
+  }
+
+  function flipSound(output, time) {
+    clickSound(output, time, 1080, .075, .24);
+    clickSound(output, time + .088, 2350, .049, .19);
+    tone(output, time + .09, .07, .065, 'triangle', 300, 130);
+  }
+
+  function playEffect(id, preview = false, hourCount = 1, alternate = false) {
+    stopEffect();
+    const output = context.createGain();
+    output.gain.value = .65;
+    output.connect(context.destination);
+    const start = context.currentTime + .025;
+    let duration;
+    if (id === 'wall' || (id === 'pendulum' && !preview && hourCount === 0)) {
+      const count = preview ? 4 : 1;
+      for (let index = 0; index < count; index++) {
+        tickSound(output, start + index, id === 'pendulum', count === 1 ? alternate : index % 2 === 1);
+      }
+      duration = count - .86;
+    } else if (id === 'pendulum') {
+      for (let index = 0; index < hourCount; index++) {
+        bellSound(output, start + index * 1.08, 191, 1.51, .22);
+      }
+      duration = (hourCount - 1) * 1.08 + 1.6;
+    } else if (id === 'cuckoo') {
+      for (let index = 0; index < hourCount; index++) {
+        cuckooCall(output, start + index * .67);
+      }
+      featured.element.classList.add('calling');
+      duration = (hourCount - 1) * .67 + .63;
+    } else if (id === 'flip') {
+      flipSound(output, start);
+      if (preview) {
+        const flap = featured.flaps[1];
+        animateFlap(flap, pad((Number(flap.value.textContent) + 59) % 60));
+      }
+      duration = .48;
+    } else {
+      for (let index = 0; index < 13; index++) {
+        bellSound(output, start + index * .12, index % 2 ? 733 : 846, .21, .17);
+        clickSound(output, start + index * .12, 3150, .033, .125);
+      }
+      featured.element.classList.add('ringing');
+      duration = 1.72;
+    }
+    activeEffect = { output, preview, timer: setTimeout(stopEffect, duration * 1000 + 45) };
+    updatePreviewButton();
+  }
+
+  function updatePreviewButton() {
+    const playing = Boolean(activeEffect?.preview);
+    previewButton.setAttribute('aria-pressed', String(playing));
+    select('preview-label').textContent = playing ? '停止试听' : '试听';
+  }
+
+  function stopEffect() {
+    if (!activeEffect) return;
+    clearTimeout(activeEffect.timer);
+    activeEffect.output.disconnect();
+    activeEffect = undefined;
+    featured.element.classList.remove('calling', 'ringing');
+    for (const flap of featured.flaps) flap.element.classList.remove('flipping');
+    updatePreviewButton();
+  }
+
+  function tick() {
+    const now = new Date();
+    const second = Math.floor(now.getTime() / 1000);
+    const consecutive = second === lastSecond + 1;
+    lastSecond = second;
+    localTime.textContent = [now.getHours(), now.getMinutes(), now.getSeconds()].map(pad).join(':');
+    localTime.dateTime = localTime.textContent;
+    for (const item of previews) updateClock(item.clock, now, consecutive);
+    updateClock(featured, now, consecutive);
+
+    if (liveSound && consecutive && context.state === 'running' && !activeEffect?.preview) {
+      const minuteStart = now.getSeconds() === 0;
+      const hourStart = minuteStart && now.getMinutes() === 0;
+      const alternate = now.getSeconds() % 2 === 1;
+      if (selected.id === 'wall') {
+        playEffect('wall', false, 1, alternate);
+      } else if (selected.id === 'pendulum' && !activeEffect) {
+        playEffect('pendulum', false, hourStart ? now.getHours() % 12 || 12 : 0, alternate);
+      } else if (selected.id === 'cuckoo' && hourStart) {
+        playEffect('cuckoo', false, now.getHours() % 12 || 12);
+      } else if (selected.id === 'flip' && minuteStart) {
+        playEffect('flip');
+      } else if (selected.id === 'alarm' && hourStart) {
+        playEffect('alarm');
+      }
+    }
+  }
+
+  previewButton.addEventListener('click', async () => {
+    const version = ++actionVersion;
+    if (activeEffect?.preview) {
+      stopEffect();
+      return;
+    }
+    try {
+      await enableAudio();
+      if (version !== actionVersion) return;
+      status.hidden = true;
+      const strikes = selected.id === 'pendulum' ? 3 : 2;
+      playEffect(selected.id, true, strikes);
+    } catch {
+      if (version === actionVersion) reportAudioError();
+    }
+  });
+
+  liveButton.addEventListener('click', async () => {
+    const version = ++actionVersion;
+    if (!liveSound) {
+      try {
+        await enableAudio();
+      } catch {
+        if (version === actionVersion) reportAudioError();
+        return;
+      }
+      if (version !== actionVersion) return;
+    }
+    liveSound = !liveSound;
+    if (!liveSound && !activeEffect?.preview) stopEffect();
+    liveButton.setAttribute('aria-pressed', String(liveSound));
+    select('live-state').textContent = liveSound ? '开' : '关';
+    status.hidden = true;
+  });
+
+  let timer;
+  function schedule() {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    tick();
+    timer = setTimeout(schedule, 1008 - Date.now() % 1000);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    lastSecond = undefined;
+    if (document.hidden) {
+      actionVersion++;
+      stopEffect();
+    }
+    schedule();
+  });
+
+  chooseExhibit(previews[0]);
+  schedule();
+  for (const item of previews) item.button.disabled = false;
+  document.body.classList.add('is-running');
+  select('gallery').classList.remove('fallback-gallery');
+  select('gallery-heading').textContent = '选择时钟';
+  select('stage').hidden = false;
+  select('local').hidden = false;
+  select('fallback').hidden = true;
+</script>
+</body>
+</html>
+
